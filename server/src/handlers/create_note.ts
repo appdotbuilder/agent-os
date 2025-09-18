@@ -1,11 +1,12 @@
+import { db } from '../db';
+import { notesTable } from '../db/schema';
 import { type CreateNoteInput, type Note } from '../schema';
 
-export async function createNote(input: CreateNoteInput): Promise<Note> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is creating a new note in a workspace,
-    // supporting manual notes, meeting transcripts, and imported content.
-    return Promise.resolve({
-        id: 0, // Placeholder ID
+export const createNote = async (input: CreateNoteInput): Promise<Note> => {
+  try {
+    // Insert note record
+    const result = await db.insert(notesTable)
+      .values({
         workspace_id: input.workspace_id,
         title: input.title,
         source: input.source,
@@ -13,8 +14,18 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
         transcript_text: input.transcript_text,
         summary_text: input.summary_text,
         entities: input.entities,
-        created_by: input.created_by,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Note);
-}
+        created_by: input.created_by
+      })
+      .returning()
+      .execute();
+
+    const note = result[0];
+    return {
+      ...note,
+      entities: note.entities as Record<string, any> | null
+    };
+  } catch (error) {
+    console.error('Note creation failed:', error);
+    throw error;
+  }
+};

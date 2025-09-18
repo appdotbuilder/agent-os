@@ -1,20 +1,49 @@
+import { db } from '../db';
+import { notesTable } from '../db/schema';
 import { type UpdateNoteInput, type Note } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function updateNote(input: UpdateNoteInput): Promise<Note> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is updating note content, summary, entities,
-    // and other metadata while preserving the original transcript.
-    return Promise.resolve({
-        id: input.id,
-        workspace_id: 0, // Placeholder
-        title: input.title || 'Placeholder Title',
-        source: 'manual',
-        content_md: input.content_md || null,
-        transcript_text: input.transcript_text || null,
-        summary_text: input.summary_text || null,
-        entities: input.entities || null,
-        created_by: 0, // Placeholder
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Note);
-}
+export const updateNote = async (input: UpdateNoteInput): Promise<Note> => {
+  try {
+    // Build update object with only provided fields
+    const updateData: Partial<typeof notesTable.$inferInsert> = {
+      updated_at: new Date()
+    };
+
+    if (input.title !== undefined) {
+      updateData.title = input.title;
+    }
+    if (input.content_md !== undefined) {
+      updateData.content_md = input.content_md;
+    }
+    if (input.transcript_text !== undefined) {
+      updateData.transcript_text = input.transcript_text;
+    }
+    if (input.summary_text !== undefined) {
+      updateData.summary_text = input.summary_text;
+    }
+    if (input.entities !== undefined) {
+      updateData.entities = input.entities;
+    }
+
+    // Update the note record
+    const result = await db.update(notesTable)
+      .set(updateData)
+      .where(eq(notesTable.id, input.id))
+      .returning()
+      .execute();
+
+    if (result.length === 0) {
+      throw new Error(`Note with id ${input.id} not found`);
+    }
+
+    const note = result[0];
+    return {
+      ...note,
+      entities: note.entities as Record<string, any> | null
+    };
+  } catch (error) {
+    console.error('Note update failed:', error);
+    throw error;
+  }
+};
